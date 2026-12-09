@@ -47,8 +47,8 @@ curl -sI https://darkpandawarrior.github.io/fdroid/repo/index-v2.json | head -1
 curl -s  https://darkpandawarrior.github.io/fdroid/repo/index.xml | grep -o '<application id="[^"]*"'
 ```
 
-I ran both on 2026-11-06. The first returned `200`, the second listed the three package ids above.
+I ran both on 2026-12-09. The first returned `200`, the second listed the three package ids above.
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The apps in the F-Droid repo are GPL-3.0-or-later and say so in their own listings.
+MIT, see [LICENSE](LICENSE). The apps in the F-Droid repo are GPL-3.0 (Gaddi: GPL-3.0-or-later) and say so in their own listings.
