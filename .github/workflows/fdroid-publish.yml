@@ -29,6 +29,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      smoke_path: ${{ steps.smoke.outputs.path }}
     steps:
       - uses: actions/checkout@v4
 
@@ -156,6 +158,17 @@ jobs:
           fi
           du -sh _site
 
+      # Heavy assets pushed from cv-siddharth live under cv/ and 404'd for days when this deploy did not
+      # run after the push. Pick the largest shipped file so the deploy job can prove it is served.
+      - name: Choose a heavy asset for the post-deploy smoke check
+        id: smoke
+        run: |
+          set -euo pipefail
+          f=$(find _site/cv -type f -printf '%s %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2- || true)
+          if [ -z "$f" ]; then echo "::warning::no files under cv/; smoke check will only fetch the site root"; f="_site/index.html"; fi
+          echo "path=${f#_site/}" >> "$GITHUB_OUTPUT"
+          echo "Smoke asset: ${f#_site/}" >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -169,3 +182,16 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+      # A green deploy that serves a 404 is the failure this guards. Fails the run, so it cannot read as shipped.
+      - name: Smoke check, the heavy asset is live
+        env:
+          URL: ${{ steps.deployment.outputs.page_url }}${{ needs.build.outputs.smoke_path }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 60 "$URL" || true)
+            echo "attempt $i: HTTP $code $URL"
+            [ "$code" = "200" ] && { echo "Smoke OK: $URL" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+            sleep 20
+          done
+          echo "::error::deployed site does not serve $URL (last HTTP $code)"; exit 1
